@@ -1,5 +1,8 @@
-//This header file is for playing STARWARS themem
-//https://github.com/robsoncouto/arduino-songs/blob/3b8ed10f644cb150bc3fe39c854546f5b9331f71/starwars/starwars.ino
+#include "audio.h"
+#include "globals.h"
+#include "pins.h"
+
+// Note definitions
 #define NOTE_B0  31
 #define NOTE_C1  33
 #define NOTE_CS1 35
@@ -91,66 +94,66 @@
 #define NOTE_DS8 4978
 #define REST      0
 
-#define BUZZER_PIN 26//buzzer  pin
-#define buzzerChannel 2
-// change this to make the song slower or faster
-int tempo = 108;
+// Forward declarations for cross-module calls
+void checkCPUTemp();
+void autoDim();
 
-// notes of the moledy followed by the duration.
-// a 4 means a quarter note, 8 an eighteenth , 16 sixteenth, so on
-// !!negative numbers are used to represent dotted notes,
-// so -4 means a dotted quarter note, that is, a quarter plus an eighteenth!!
-int melody[] = {
-  
-  // Dart Vader theme (Imperial March) - Star wars 
-  // Score available at https://musescore.com/user/202909/scores/1141521
-  // The tenor saxophone part was used
-  
-  NOTE_AS4,8, NOTE_AS4,8, NOTE_AS4,8,//1
+static int tempo = 108;
+
+static int melody[] = {
+  NOTE_AS4,8, NOTE_AS4,8, NOTE_AS4,8,
   NOTE_F5,2, NOTE_C6,2,
-  NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F6,2, NOTE_C6,4,  
-  NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F6,2, NOTE_C6,4,  
+  NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F6,2, NOTE_C6,4,
+  NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F6,2, NOTE_C6,4,
   NOTE_AS5,8, NOTE_A5,8, NOTE_AS5,8, NOTE_G5,2, NOTE_C5,8, NOTE_C5,8, NOTE_C5,8,
   NOTE_F5,2, NOTE_C6,2,
-  NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F6,2, NOTE_C6,4,  
-  
-  NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F6,2, NOTE_C6,4, //8  
-  NOTE_AS5,8, NOTE_A5,8, NOTE_AS5,8, NOTE_G5,2, NOTE_C5,-8, NOTE_C5,16, 
+  NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F6,2, NOTE_C6,4,
+
+  NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F6,2, NOTE_C6,4,
+  NOTE_AS5,8, NOTE_A5,8, NOTE_AS5,8, NOTE_G5,2, NOTE_C5,-8, NOTE_C5,16,
   NOTE_D5,-4, NOTE_D5,8, NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F5,8,
-  NOTE_F5,8, NOTE_G5,8, NOTE_A5,8, NOTE_G5,4, NOTE_D5,8, NOTE_E5,4,NOTE_C5,-8, NOTE_C5,16,
+  NOTE_F5,8, NOTE_G5,8, NOTE_A5,8, NOTE_G5,4, NOTE_D5,8, NOTE_E5,4, NOTE_C5,-8, NOTE_C5,16,
   NOTE_D5,-4, NOTE_D5,8, NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F5,8,
-  
-  NOTE_C6,-8, NOTE_G5,16, NOTE_G5,2, REST,8, NOTE_C5,8,//13
+
+  NOTE_C6,-8, NOTE_G5,16, NOTE_G5,2, REST,8, NOTE_C5,8,
   NOTE_D5,-4, NOTE_D5,8, NOTE_AS5,8, NOTE_A5,8, NOTE_G5,8, NOTE_F5,8,
-  NOTE_F5,8, NOTE_G5,8, NOTE_A5,8, NOTE_G5,4, NOTE_D5,8, NOTE_E5,4,NOTE_C6,-8, NOTE_C6,16,
+  NOTE_F5,8, NOTE_G5,8, NOTE_A5,8, NOTE_G5,4, NOTE_D5,8, NOTE_E5,4, NOTE_C6,-8, NOTE_C6,16,
   NOTE_F6,4, NOTE_DS6,8, NOTE_CS6,4, NOTE_C6,8, NOTE_AS5,4, NOTE_GS5,8, NOTE_G5,4, NOTE_F5,8,
   NOTE_C6,1
-  
 };
 
-int notes = sizeof(melody) / sizeof(melody[0]) / 2;
-int wholenote = (60000 * 4) / tempo;// this calculates the duration of a whole note in ms
-int divider = 0, noteDuration = 0;
+static int notes = sizeof(melody) / sizeof(melody[0]) / 2;
+static int wholenote = (60000 * 4) / tempo;
 
-static void starwars() {
+void beep() {
+  ledcWriteTone(buzzerChannel, 2000);
+  delay(500);
+  ledcWriteTone(buzzerChannel, 0);
+}
+
+void clickSound() {
+  ledcWriteTone(buzzerChannel, 5000);
+  delay(5);
+  ledcWriteTone(buzzerChannel, 0);
+}
+
+void starwars() {
+  int divider = 0, noteDuration = 0;
   for (int thisNote = 0; thisNote < notes * 2; thisNote = thisNote + 2) {
-    divider = melody[thisNote + 1];//calculates the duration of each note
-    if (divider > 0) {// regular note, just proceed
+    divider = melody[thisNote + 1];
+    if (divider > 0) {
       noteDuration = (wholenote) / divider;
     } else if (divider < 0) {
-      noteDuration = (wholenote) / abs(divider); // dotted notes are represented with negative durations!!
-      noteDuration *= 1.5; // increases the duration in half for dotted notes
+      noteDuration = (wholenote) / abs(divider);
+      noteDuration *= 1.5;
     }
-    // we only play the note for 90% of the duration, leaving 10% as a pause
-    ledcWriteTone(buzzerChannel,melody[thisNote]);
+    ledcWriteTone(buzzerChannel, melody[thisNote]);
     int pauseBetweenNotes = noteDuration * 0.50;
     delay(pauseBetweenNotes);
-    ledcWriteTone(buzzerChannel,0);
+    ledcWriteTone(buzzerChannel, 0);
 
     checkCPUTemp();
     autoDim();
     if (digitalRead(SELECTOR_PIN) == LOW) return;
   }
-}//starwars
-
-
+}
